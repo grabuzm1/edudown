@@ -51,8 +51,6 @@ export interface LessonsByCode {
   student: { surname: string; name: string; student_code: string };
   class_display: string; lessons: ActiveClassLesson[];
 }
-export interface SubscriptionStatus { plus: boolean; until: string | null; kind: string }
-export type Engine = 'gigachat' | 'gpt'
 
 export function errText(e: any): string {
   const d = e?.detail ?? e?.message ?? ''
@@ -83,7 +81,7 @@ async function request<T = any>(path: string, opts: { method?: string; body?: an
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   const teacherToken = localStorage.getItem('teacher_token')
   if (opts.token) headers['Authorization'] = `Bearer ${opts.token}`
-  else if (teacherToken && (path.startsWith('/api/teacher') || path.startsWith('/api/subscription'))) headers['Authorization'] = `Bearer ${teacherToken}`
+  else if (teacherToken && path.startsWith('/api/teacher')) headers['Authorization'] = `Bearer ${teacherToken}`
   const res = await fetch(BASE + path, { method: opts.method ?? 'GET', headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined })
   if (res.status === 204) return null as T
   const data = await res.json().catch(() => ({ detail: res.statusText }))
@@ -92,9 +90,10 @@ async function request<T = any>(path: string, opts: { method?: string; body?: an
 }
 
 export const teacherApi = {
-  register: (d: { email: string; password: string; full_name: string }) => request('/api/teacher/register', { method: 'POST', body: d }),
-  login: (d: { email: string; password: string }) => request<{ access_token: string; full_name: string }>('/api/teacher/login', { method: 'POST', body: d }),
-  me: () => request('/api/teacher/me'),
+  register: (d: { login: string; password: string; full_name: string }) => request('/api/teacher/register', { method: 'POST', body: d }),
+  login: (d: { login: string; password: string }) => request<{ access_token: string; full_name: string; login: string; is_admin: boolean; needs_login: boolean }>('/api/teacher/login', { method: 'POST', body: d }),
+  me: () => request<{ id: string; full_name: string; login: string | null; email: string; is_admin: boolean; needs_login: boolean }>('/api/teacher/me'),
+  updateAccount: (d: { full_name?: string; login?: string; password?: string }) => request('/api/teacher/account', { method: 'PATCH', body: d }),
   lessons: () => request<Lesson[]>('/api/teacher/lessons'),
   archivedLessons: () => request<Lesson[]>('/api/teacher/lessons/archived'),
   createLesson: (d: { title: string; description?: string; class_id?: string | null; level?: string; favorite_id?: string | null }) => request<Lesson>('/api/teacher/lessons', { method: 'POST', body: d }),
@@ -131,13 +130,6 @@ export const teacherApi = {
   aiSelfTest: (d: { task_id: string; code: string }) => request('/api/teacher/ai-selftest', { method: 'POST', body: d }),
 }
 
-export const subscriptionApi = {
-  me: (accountId?: string | null) =>
-    request<SubscriptionStatus>('/api/subscription/me' + (accountId ? `?account_id=${accountId}` : '')),
-  activate: (d: { account_id?: string | null; code?: string | null }) =>
-    request<{ plus: boolean; until: string; kind: string }>('/api/subscription/activate', { method: 'POST', body: d }),
-}
-
 export const studentAuthApi = {
   downToken: (token: string) =>
     request<{ id: string; login: string; surname: string; name: string; down_id: string }>(
@@ -170,12 +162,12 @@ export const studentApi = {
 }
 
 export const practiceApi = {
-  generate: (d: { grade?: number; level?: string; custom?: boolean; prompt?: string; count?: number; engine?: Engine }) =>
-    request<{ tasks: { title: string; description: string; starter_code: string; ai_criteria: string }[]; tier?: string; engine?: string }>(
+  generate: (d: { grade?: number; level?: string; custom?: boolean; prompt?: string; count?: number }) =>
+    request<{ tasks: { title: string; description: string; starter_code: string; ai_criteria: string }[] }>(
       '/api/student/practice/generate', {
         method: 'POST',
-        body: { grade: d.grade ?? 7, level: d.level ?? 'начинающий', custom: !!d.custom, prompt: d.prompt ?? '', count: d.count ?? 3, engine: d.engine ?? 'gigachat', account_id: studentAccountId() },
+        body: { grade: d.grade ?? 7, level: d.level ?? 'начинающий', custom: !!d.custom, prompt: d.prompt ?? '', count: d.count ?? 3, account_id: studentAccountId() },
       }),
-  check: (d: { description: string; criteria: string; code: string; stdout: string; stderr: string; engine?: Engine }) =>
-    request<{ is_correct: boolean; feedback: string; engine?: string }>('/api/student/practice/check', { method: 'POST', body: { ...d, engine: d.engine ?? 'gigachat', account_id: studentAccountId() } }),
+  check: (d: { description: string; criteria: string; code: string; stdout: string; stderr: string }) =>
+    request<{ is_correct: boolean; feedback: string }>('/api/student/practice/check', { method: 'POST', body: { ...d, account_id: studentAccountId() } }),
 }

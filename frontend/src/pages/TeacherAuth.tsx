@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2, Sparkles } from 'lucide-react'
+import { BookOpen, Loader2, LogIn, UserPlus } from 'lucide-react'
 import { teacherApi, errText } from '../api'
 import { useToast } from '../context/ToastContext'
 
@@ -8,18 +8,21 @@ export default function TeacherAuth() {
   const nav = useNavigate()
   const toast = useToast()
   const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [email, setEmail] = useState('')
-  const [pass, setPass] = useState('')
-  const [name, setName] = useState('')
+  const [login, setLogin] = useState('')
+  const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true)
     try {
       const res = mode === 'login'
-        ? await teacherApi.login({ email, password: pass })
-        : await teacherApi.register({ email, password: pass, full_name: name || 'Учитель' })
+        ? await teacherApi.login({ login, password })
+        : await teacherApi.register({ login, password, full_name: fullName })
       localStorage.setItem('teacher_token', res.access_token)
+      localStorage.setItem('teacher_name', res.full_name)
+      if ((res as any).is_admin) localStorage.setItem('is_admin', '1')
+      else localStorage.removeItem('is_admin')
       toast(`Добро пожаловать, ${res.full_name}!`)
       nav('/teacher')
     } catch (err) { toast(errText(err), 'err') } finally { setBusy(false) }
@@ -27,25 +30,23 @@ export default function TeacherAuth() {
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center">
-      <div className="glass rounded-2xl p-8 w-full max-w-md rise">
-        <div className="flex items-center gap-2 mb-1">
-          <Sparkles size={20} className="text-[#4f7dff]" />
-          <h1 className="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-[#4f7dff] to-[#8b5cf6]">EduDown Pro</h1>
+      <div className="glass rounded-2xl p-8 w-full max-w-md rise space-y-5">
+        <div className="text-center">
+          <BookOpen size={32} className="mx-auto text-[#4f7dff] mb-2" />
+          <h2 className="text-2xl font-extrabold">{mode === 'login' ? 'Вход учителя' : 'Регистрация учителя'}</h2>
         </div>
-        <p className="text-[#93a9d1] mt-1 mb-6 text-sm">Уроки Python с живой AI-проверкой решений</p>
+        <div className="flex gap-2">
+          <button className={`flex-1 py-2 rounded-xl text-sm font-semibold transition ${mode === 'login' ? 'neon' : 'ghost'}`} onClick={() => setMode('login')}>Вход</button>
+          <button className={`flex-1 py-2 rounded-xl text-sm font-semibold transition ${mode === 'register' ? 'neon' : 'ghost'}`} onClick={() => setMode('register')}>Регистрация</button>
+        </div>
         <form onSubmit={submit} className="space-y-3">
-          {mode === 'register' && (
-            <input className="field" placeholder="ФИО" value={name} onChange={e => setName(e.target.value)} required />
-          )}
-          <input className="field" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
-          <input className="field" type="password" placeholder="Пароль" value={pass} onChange={e => setPass(e.target.value)} required />
-          <button className="neon w-full py-3 rounded-xl" disabled={busy}>
-            {busy ? <Loader2 className="animate-spin inline" size={16} /> : mode === 'login' ? 'Войти' : 'Создать аккаунт'}
+          {mode === 'register' && <input className="field" placeholder="ФИО" value={fullName} onChange={e => setFullName(e.target.value)} required />}
+          <input className="field" placeholder="Логин" value={login} onChange={e => setLogin(e.target.value)} required autoFocus />
+          <input className="field" type="password" placeholder="Пароль" value={password} onChange={e => setPassword(e.target.value)} required />
+          <button className="neon w-full py-3 rounded-xl flex items-center justify-center gap-2" disabled={busy}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : mode === 'login' ? <><LogIn size={16} /> Войти</> : <><UserPlus size={16} /> Создать аккаунт</>}
           </button>
         </form>
-        <button className="w-full mt-3 text-sm text-[#93a9d1] hover:text-white" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-          {mode === 'login' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
-        </button>
       </div>
     </div>
   )

@@ -44,15 +44,19 @@ def verify_password(plain: str, hashed: str) -> bool:
     return False
 
 
-def create_access_token(teacher_id: str) -> str:
+def create_access_token(teacher_id: str | dict) -> str:
+    # Если передали словарь (как в новом main.py) — достаем id
+    if isinstance(teacher_id, dict):
+        teacher_id = teacher_id.get("sub")
+
     expire = datetime.utcnow() + timedelta(minutes=getattr(settings, "ACCESS_TOKEN_EXPIRE_MINUTES", 1440))
     payload = {"sub": teacher_id, "exp": expire, "type": "teacher"}
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=getattr(settings, "ALGORITHM", "HS256"))
 
 
 async def get_current_teacher(
-    credentials: HTTPAuthorizationCredentials | None = Depends(security),
-    db: AsyncSession = Depends(get_db),
+        credentials: HTTPAuthorizationCredentials | None = Depends(security),
+        db: AsyncSession = Depends(get_db),
 ) -> Teacher:
     if credentials is None:
         raise HTTPException(401, "Требуется авторизация учителя")

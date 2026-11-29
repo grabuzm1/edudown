@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import Updates from './pages/Updates'
+import AdminPanel from './pages/AdminPanel'
 import TeacherAuth from './pages/TeacherAuth'
 import TeacherPanel from './pages/TeacherPanel'
 import LessonsTab from './pages/teacher/LessonsTab'
@@ -15,6 +16,7 @@ import Practice from './pages/Practice'
 export default function App() {
   return (
     <Routes>
+      <Route path="admin" element={<AdminPanel />} />
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="updates" element={<Updates />} />

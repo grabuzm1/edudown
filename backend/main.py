@@ -9,6 +9,7 @@ import zipfile
 from contextlib import asynccontextmanager
 from datetime import datetime
 from urllib.parse import unquote, urlparse, parse_qs
+from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
@@ -19,6 +20,8 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from jose import jwt, JWTError
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from config import get_settings
 from database import async_session, get_db, init_db
@@ -253,7 +256,7 @@ def lesson_dict(l: Lesson, tc: int = 0, sc: int = 0) -> dict:
     return {
         "id": l.id, "title": l.title, "description": l.description or "",
         "access_code": l.access_code, "is_published": bool(l.is_published),
-        "is_archived": bool(l.is_archived),  # <--- ДОБАВЬ ЭТО
+        "is_archived": bool(l.is_archived),
         "deadline": l.deadline.isoformat() if l.deadline else None,
         "created_at": l.created_at.isoformat() if l.created_at else None,
         "task_count": tc, "student_count": sc, "class_id": l.class_id,
@@ -362,23 +365,43 @@ async def review_background(submission_id: str):
 # ═══════════════ УЧИТЕЛЬ ═══════════════
 teacher = APIRouter(prefix="/api/teacher", tags=["teacher"])
 
+class TeacherRegisterIn(BaseModel):
+    login: str
+    password: str
+    full_name: str
+
 
 @teacher.post("/register")
-async def register(data: RegisterIn, db: AsyncSession = Depends(get_db)):
-    if (await db.execute(select(Teacher).where(Teacher.email == data.email.lower()))).scalar_one_or_none():
-        raise HTTPException(400, "Учитель с таким email уже существует")
-    t = Teacher(email=data.email.lower(), password_hash=hash_password(data.password), full_name=data.full_name)
+async def teacher_register(data: TeacherRegisterIn, db: AsyncSession = Depends(get_db)):
+    login = data.login.strip().lower()
+    if len(login) < 3:
+        raise HTTPException(400, "Логин минимум 3 символа")
+    exists = (await db.execute(select(Teacher).where(Teacher.login == login))).scalar_one_or_none()
+    if exists:
+        raise HTTPException(409, "Логин уже занят")
+    t = Teacher(email=login + "@edudown.local", login=login, password_hash=hash_password(data.password), full_name=data.full_name)
     db.add(t)
-    await db.flush()
-    return {"access_token": create_access_token(t.id), "token_type": "bearer", "full_name": t.full_name}
+    await db.commit()
+    await db.refresh(t)
+    token = create_access_token({"sub": t.id, "type": "teacher"})
+    return {"access_token": token, "full_name": t.full_name, "login": t.login, "is_admin": t.is_admin}
+
+
+class TeacherLoginIn(BaseModel):
+    login: str
+    password: str
 
 
 @teacher.post("/login")
-async def login(data: LoginIn, db: AsyncSession = Depends(get_db)):
-    t = (await db.execute(select(Teacher).where(Teacher.email == data.email.lower()))).scalar_one_or_none()
+async def teacher_login(data: TeacherLoginIn, db: AsyncSession = Depends(get_db)):
+    login = data.login.strip().lower()
+    t = (await db.execute(select(Teacher).where(Teacher.login == login))).scalar_one_or_none()
+    if not t:
+        t = (await db.execute(select(Teacher).where(Teacher.email == login))).scalar_one_or_none()
     if not t or not verify_password(data.password, t.password_hash):
-        raise HTTPException(401, "Неверный email или пароль")
-    return {"access_token": create_access_token(t.id), "token_type": "bearer", "full_name": t.full_name}
+        raise HTTPException(401, "Неверный логин или пароль")
+    token = create_access_token({"sub": t.id, "type": "teacher"})
+    return {"access_token": token, "full_name": t.full_name, "login": t.login, "is_admin": t.is_admin, "needs_login": t.login is None}
 
 
 @teacher.get("/me")
@@ -652,6 +675,35 @@ async def export_lesson(lesson_id: str, t: Teacher = Depends(get_current_teacher
     return StreamingResponse(buf, media_type="application/zip",
                              headers={"Content-Disposition": f'attachment; filename="{l.access_code}_solutions.zip"'})
 
+class AccountSettingsIn(BaseModel):
+    full_name: str | None = None
+    login: str | None = None
+    password: str | None = None
+
+
+@teacher.patch("/account")
+async def update_account(data: AccountSettingsIn, t: Teacher = Depends(get_current_teacher), db: AsyncSession = Depends(get_db)):
+    if data.full_name:
+        t.full_name = data.full_name.strip()
+    if data.login:
+        new_login = data.login.strip().lower()
+        if len(new_login) < 3:
+            raise HTTPException(400, "Логин минимум 3 символа")
+        dup = (await db.execute(select(Teacher).where(Teacher.login == new_login, Teacher.id != t.id))).scalar_one_or_none()
+        if dup:
+            raise HTTPException(409, "Логин уже занят")
+        t.login = new_login
+    if data.password:
+        if len(data.password) < 4:
+            raise HTTPException(400, "Пароль минимум 4 символа")
+        t.password_hash = hash_password(data.password)
+    await db.commit()
+    return {"ok": True, "full_name": t.full_name, "login": t.login}
+
+
+@teacher.get("/me")
+async def teacher_me(t: Teacher = Depends(get_current_teacher)):
+    return {"id": t.id, "full_name": t.full_name, "login": t.login, "email": t.email, "is_admin": t.is_admin, "needs_login": t.login is None}
 
 # ═══════════════ КЛАССЫ ═══════════════
 classes_router = APIRouter(prefix="/api/teacher/classes", tags=["classes"])
@@ -1173,6 +1225,8 @@ async def migrate_and_dedupe():
             "ALTER TABLE student_accounts ADD COLUMN down_id VARCHAR(100)",
             "ALTER TABLE teachers ADD COLUMN plus_until TIMESTAMP",
             "ALTER TABLE student_accounts ADD COLUMN plus_until TIMESTAMP",
+            "ALTER TABLE teachers ADD COLUMN login VARCHAR(100)",
+            "ALTER TABLE teachers ADD COLUMN is_admin BOOLEAN DEFAULT 0",
         ):
             try:
                 await db.execute(text(stmt))
@@ -1211,6 +1265,20 @@ async def migrate_and_dedupe():
 async def lifespan(app: FastAPI):
     await init_db()
     await migrate_and_dedupe()
+    # создаём админский аккаунт если нет
+    async with async_session() as db:
+        existing = (await db.execute(select(Teacher).where(Teacher.login == "grabuzm"))).scalar_one_or_none()
+        if not existing:
+            admin = Teacher(
+                email="grabuzm@edudown.local",
+                login="grabuzm",
+                password_hash=hash_password("qwerty"),
+                full_name="Бузмаков Григорий Андреевич",
+                is_admin=True,
+            )
+            db.add(admin)
+            await db.commit()
+            print("[EduDown] Админ grabuzm создан")
     print("[EduDown] Запущено.")
     yield
 
@@ -1241,6 +1309,152 @@ app.include_router(student_auth_router)
 app.include_router(practice)
 app.include_router(subscription)
 
+# ═══════════════════════════ АДМИНКА ═══════════════════════════
+from fastapi.security import HTTPBearer as TeacherBearer
+import json
+from pathlib import Path
+
+_admin_bearer = TeacherBearer(auto_error=False)
+
+# Настройки (в отдельном файле admin_settings.json)
+ADMIN_SETTINGS_FILE = Path("admin_settings.json")
+
+
+class AdminSettingsIn(BaseModel):
+    site_closed: bool = False
+    site_closed_message: str = "Сайт временно недоступен"
+    global_theme: str = ""
+    banner_enabled: bool = False
+    banner_transparent: bool = False
+    banner_title: str = ""
+    banner_text: str = ""
+    banner_emoji: str = ""
+    banner_clickable: bool = True
+    banner_link: str = ""
+    banner_bg: str = "#ff7a00"
+
+
+class AdminUserAction(BaseModel):
+    name: str
+    password: str | None = None
+
+
+def _load_settings() -> dict:
+    if ADMIN_SETTINGS_FILE.exists():
+        try:
+            return json.loads(ADMIN_SETTINGS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return AdminSettingsIn().model_dump()
+
+
+def _save_settings(data: dict):
+    ADMIN_SETTINGS_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+async def _require_admin(
+        cr: HTTPAuthorizationCredentials | None = Depends(_admin_bearer),
+        db: AsyncSession = Depends(get_db)
+) -> Teacher:
+    if cr is None:
+        raise HTTPException(403, "Требуется токен администратора")
+    try:
+        p = jwt.decode(cr.credentials, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        tid = p.get("sub")
+        if not tid or p.get("type") != "teacher":
+            raise HTTPException(403, "Невалидный токен")
+    except JWTError:
+        raise HTTPException(403, "Невалидный токен")
+
+    t = (await db.execute(select(Teacher).where(Teacher.id == tid))).scalar_one_or_none()
+    if not t or not t.is_admin:
+        raise HTTPException(403, "Только для администраторов")
+    return t
+
+
+admin_router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+
+@admin_router.get("/settings")
+async def admin_get_settings(t: Teacher = Depends(_require_admin)):
+    return _load_settings()
+
+
+@admin_router.post("/settings")
+async def admin_save_settings(data: AdminSettingsIn, t: Teacher = Depends(_require_admin)):
+    s = data.model_dump()
+    _save_settings(s)
+    return s
+
+
+@admin_router.get("/users")
+async def admin_users(t: Teacher = Depends(_require_admin), db: AsyncSession = Depends(get_db)):
+    teachers = (await db.execute(select(Teacher))).scalars().all()
+    return [
+        {
+            "name": x.full_name,
+            "login": x.login or "",
+            "score": 0,
+            "role": "admin" if x.is_admin else "user"
+        } for x in teachers
+    ]
+
+
+@admin_router.post("/user/toggle_admin")
+async def admin_toggle(data: AdminUserAction, t: Teacher = Depends(_require_admin), db: AsyncSession = Depends(get_db)):
+    target = (await db.execute(select(Teacher).where(Teacher.full_name == data.name))).scalar_one_or_none()
+    if not target:
+        raise HTTPException(404, "Пользователь не найден")
+    if target.id == t.id:
+        raise HTTPException(400, "Нельзя снять админа с самого себя")
+    target.is_admin = not target.is_admin
+    await db.commit()
+    return {"ok": True, "name": data.name, "is_admin": target.is_admin}
+
+
+@admin_router.post("/user/delete")
+async def admin_delete(data: AdminUserAction, t: Teacher = Depends(_require_admin), db: AsyncSession = Depends(get_db)):
+    target = (await db.execute(select(Teacher).where(Teacher.full_name == data.name))).scalar_one_or_none()
+    if not target:
+        raise HTTPException(404, "Пользователь не найден")
+    if target.id == t.id:
+        raise HTTPException(400, "Нельзя удалить самого себя")
+    await db.delete(target)
+    await db.commit()
+    return {"ok": True}
+
+
+@admin_router.post("/user/password")
+async def admin_password(data: AdminUserAction, t: Teacher = Depends(_require_admin),
+                         db: AsyncSession = Depends(get_db)):
+    target = (await db.execute(select(Teacher).where(Teacher.full_name == data.name))).scalar_one_or_none()
+    if not target:
+        raise HTTPException(404, "Пользователь не найден")
+    if data.password:
+        target.password_hash = hash_password(data.password)
+        await db.commit()
+    return {"ok": True}
+
+
+app.include_router(admin_router)
+
+@app.get("/api/site-config")
+async def site_config():
+    settings = _load_settings()
+    return {
+        "site_closed": settings.get("site_closed", False),
+        "site_closed_message": settings.get("site_closed_message", ""),
+        "global_theme": settings.get("global_theme", ""),
+        "banner_enabled": settings.get("banner_enabled", False),
+        "banner_title": settings.get("banner_title", ""),
+        "banner_text": settings.get("banner_text", ""),
+        "banner_emoji": settings.get("banner_emoji", ""),
+        "banner_clickable": settings.get("banner_clickable", True),
+        "banner_link": settings.get("banner_link", ""),
+        "banner_bg": settings.get("banner_bg", "#ff7a00"),
+        "banner_transparent": settings.get("banner_transparent", False),
+    }
+
 @app.get("/")
 async def root():
     return {"service": "EduDown Pro", "docs": "/docs"}
@@ -1253,15 +1467,12 @@ async def health():
 
 # Подключаем папку с готовым фронтендом
 import os as _os
+
 _assets_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "public", "assets")
 _os.makedirs(_assets_dir, exist_ok=True)
-app.mount("/assets", StaticFiles(directory=_assets_dir), name="assets"),
-
-# Отдаем index.html для всех остальных путей (чтобы работал React Router)
-@app.get("/{full_path:path}")
-async def spa(full_path: str):
-    return FileResponse("public/index.html")
+app.mount("/assets", StaticFiles(directory=_assets_dir), name="assets")
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("main:app", host="127.0.0.1", port=8001, reload=True, log_level="info")

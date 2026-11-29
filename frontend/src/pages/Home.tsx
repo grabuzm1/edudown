@@ -1,8 +1,38 @@
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Newspaper, Sparkles, Star, Terminal, Users } from 'lucide-react'
 
+interface SiteConfig {
+  site_closed: boolean
+  site_closed_message: string
+  banner_enabled: boolean
+  banner_transparent: boolean
+  banner_title: string
+  banner_text: string
+  banner_emoji: string
+  banner_clickable: boolean
+  banner_link: string
+  banner_bg: string
+}
+
 export default function Home() {
   const nav = useNavigate()
+  const [cfg, setCfg] = useState<SiteConfig | null>(null)
+
+  useEffect(() => {
+    fetch('/api/site-config').then(r => r.json()).then(setCfg).catch(() => {})
+  }, [])
+
+  if (cfg?.site_closed) return (
+    <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="glass rounded-3xl p-10 max-w-lg text-center space-y-4 rise">
+        <span className="text-5xl">🛠️</span>
+        <h1 className="text-2xl font-extrabold">Сайт временно закрыт</h1>
+        <p className="text-[#93a9d1]">{cfg.site_closed_message || 'Идут технические работы. Скоро вернёмся.'}</p>
+      </div>
+    </div>
+  )
+
   const features = [
     { icon: Sparkles, title: 'AI-проверка решений', text: 'Нейросеть оценивает код ученика по критериям, даёт обратную связь и баллы. Недоступна — учитель проверит вручную.' },
     { icon: Users, title: 'Классы и коды учеников', text: 'Создай класс, добавь учеников — каждый получит личный код. Ученик входит по коду и сразу видит свои активные уроки.' },
@@ -15,9 +45,25 @@ export default function Home() {
     ['3', 'AI проверяет', 'Мгновенный вердикт, баллы и подсказки ученику'],
     ['4', 'Ты оцениваешь', 'Смотришь код и вывод, ставишь свою оценку: ++ / + / ± / − / −−'],
   ]
+
+  const bannerStyle = cfg?.banner_transparent
+    ? { background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.8)' }
+    : { background: cfg?.banner_bg || '#ff7a00', color: '#fff' }
+
   return (
     <div className="rise space-y-16 py-6">
-      {/* HERO */}
+      {cfg?.banner_enabled && (
+        <div className={`max-w-3xl mx-auto rounded-2xl p-4 flex items-start gap-3 ${cfg.banner_clickable ? 'cursor-pointer hover:brightness-105 transition' : ''}`}
+          style={bannerStyle}
+          onClick={() => cfg.banner_clickable && cfg.banner_link && nav(cfg.banner_link)}>
+          <span className="text-xl leading-none">{cfg.banner_emoji || '📣'}</span>
+          <div className="text-sm">
+            <div className="font-bold" style={{ color: cfg.banner_transparent ? undefined : '#fff' }}>{cfg.banner_title}</div>
+            <p className="mt-1" style={{ color: cfg.banner_transparent ? '#93a9d1' : 'rgba(255,255,255,0.85)' }}>{cfg.banner_text}</p>
+          </div>
+        </div>
+      )}
+
       <section className="text-center space-y-6 max-w-3xl mx-auto">
         <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-1.5 text-xs text-[#93a9d1]">
           <Sparkles size={13} className="text-[#4f7dff] hero-float" /> AI-платформа для уроков информатики
@@ -43,7 +89,7 @@ export default function Home() {
           </button>
         </div>
       </section>
-      {/* FEATURES */}
+
       <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {features.map(f => (
           <div key={f.title} className="glass feature-card rounded-2xl p-5 space-y-3">
@@ -53,7 +99,7 @@ export default function Home() {
           </div>
         ))}
       </section>
-      {/* HOW IT WORKS */}
+
       <section className="space-y-6">
         <h2 className="text-3xl font-extrabold text-center">Как это работает</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -67,7 +113,7 @@ export default function Home() {
           ))}
         </div>
       </section>
-      {/* CTA */}
+
       <section className="glass rounded-3xl p-10 text-center space-y-4">
         <CheckCircle2 size={32} className="mx-auto text-[#a3e635]" />
         <h2 className="text-2xl font-extrabold">Готов провести первый урок?</h2>

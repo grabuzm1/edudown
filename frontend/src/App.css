@@ -181,4 +181,33 @@
     right: 0;
     border-right-color: var(--border);
   }
+  /* Фикс белых засветов по бокам Workspace и Practice */
+[data-theme="light"] body,
+[data-theme="light"] #root {
+  background: #000 !important;
+}
+
+[data-theme="light"] .aurora,
+[data-theme="light"] .grain {
+  opacity: 0 !important;
+}
+
+[data-theme="light"] body::before,
+[data-theme="light"] body::after,
+[data-theme="light"] #root::before,
+[data-theme="light"] #root::after {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+/* Видео всегда одинаковое в обеих темах */
+video {
+  filter: none !important;
+}
+
+/* Не допускаем светлых градиентов на страницах редактора */
+[data-theme="light"] .glass {
+  box-shadow: none;
+}
 }
