@@ -70,134 +70,118 @@ export default function Practice() {
   const plus = tasks.filter(t => t.done).length
 
   return (
-    <div className="relative min-h-screen">
-      {/* === ФОНОВОЕ ВИДЕО === */}
-      <div className="fixed inset-0 z-0">
-        <video
-          src="/bg.mp4"
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full h-full object-cover opacity-30"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0f172a]/70 to-[#0f172a]/95" />
+    <div className="rise space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold flex items-center gap-2"><Sparkles size={22} className="text-[#4f7dff]" /> Тренировка</h2>
+          <p className="text-sm text-[#93a9d1]">Решай задачи по своему уровню — без урока и оценок</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button className="ghost p-2 rounded-xl" onClick={toggle} title={theme === 'light' ? 'Тёмная тема' : 'Светлая тема'}>
+            {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+          </button>
+          <button className="ghost px-3 py-2 rounded-xl text-xs flex items-center gap-1" onClick={() => nav('/join')}><ArrowLeft size={12} /> К входу</button>
+        </div>
       </div>
 
-      {/* === ОСНОВНОЙ КОНТЕНТ === */}
-      <div className="rise space-y-4 relative z-10 p-4 md:p-6 lg:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="glass rounded-2xl p-4 space-y-3">
+        <div className="grid sm:grid-cols-3 gap-3">
           <div>
-            <h2 className="text-2xl font-extrabold flex items-center gap-2"><Sparkles size={22} className="text-[#4f7dff]" /> Тренировка</h2>
-            <p className="text-sm text-[#93a9d1]">Решай задачи по своему уровню — без урока и оценок</p>
+            <label className="text-xs text-[#93a9d1] mb-1 block">Класс (программа)</label>
+            <select className="field" value={grade} onChange={e => setGrade(Number(e.target.value))}>
+              {Array.from({ length: 11 }, (_, i) => i + 1).map(g => <option key={g} value={g}>{g} класс</option>)}
+            </select>
           </div>
-          <div className="flex items-center gap-2">
-            <button className="ghost p-2 rounded-xl" onClick={toggle} title={theme === 'light' ? 'Тёмная тема' : 'Светлая тема'}>
-              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
-            </button>
-            <button className="ghost px-3 py-2 rounded-xl text-xs flex items-center gap-1" onClick={() => nav('/join')}><ArrowLeft size={12} /> К входу</button>
+          <div>
+            <label className="text-xs text-[#93a9d1] mb-1 block">Уровень</label>
+            <select className="field" value={level} onChange={e => setLevel(e.target.value)}>
+              <option>начинающий</option><option>средний</option><option>опытный</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-[#93a9d1] mb-1 block">Задач</label>
+            <select className="field" value={count} onChange={e => setCount(Number(e.target.value))}>
+              {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}
+            </select>
           </div>
         </div>
+        <label className="flex items-center gap-2 cursor-pointer text-sm">
+          <input type="checkbox" className="w-4 h-4" checked={custom} onChange={e => setCustom(e.target.checked)} />
+          Сам задам тему (иначе нейронка подберёт по школьной программе {grade} класса)
+        </label>
+        {custom && <textarea className="field min-h-[60px]" placeholder="Например: задачи на циклы for со списками" value={promptText} onChange={e => setPromptText(e.target.value)} />}
+        <button className="neon w-full py-2.5 rounded-xl flex items-center justify-center gap-2" onClick={generate} disabled={genBusy}>
+          {genBusy ? <Loader2 className="animate-spin" size={16} /> : <Sparkles size={16} />} Сгенерировать задачи
+        </button>
+        <div className="text-[10px] text-[#5b6c92] text-center">нейросеть: gpt-6-luna · бесплатно для всех</div>
+      </div>
 
-        <div className="glass rounded-2xl p-4 space-y-3">
-          <div className="grid sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-xs text-[#93a9d1] mb-1 block">Класс (программа)</label>
-              <select className="field" value={grade} onChange={e => setGrade(Number(e.target.value))}>
-                {Array.from({ length: 11 }, (_, i) => i + 1).map(g => <option key={g} value={g}>{g} класс</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="text-xs text-[#93a9d1] mb-1 block">Уровень</label>
-              <select className="field" value={level} onChange={e => setLevel(e.target.value)}>
-                <option>начинающий</option><option>средний</option><option>опытный</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs text-[#93a9d1] mb-1 block">Задач</label>
-              <select className="field" value={count} onChange={e => setCount(Number(e.target.value))}>
-                {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </div>
+      {tasks.length > 0 && (
+        <>
+          <div className="flex gap-2 flex-wrap items-center">
+            {tasks.map((t, i) => (
+              <button key={i} onClick={() => pick(i)}
+                className={`ghost px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${sel === i ? '!bg-[rgba(79,125,255,.28)] !text-white' : ''}`}>
+                #{i + 1}
+                <span className={`font-extrabold ${t.done ? 'text-[#a3e635]' : t.tried ? 'text-[#f43f5e]' : 'text-[#5b6c92]'}`}>{t.done ? '+' : t.tried ? '−' : '·'}</span>
+              </button>
+            ))}
+            <span className="ml-auto font-mono text-sm"><span className="text-[#a3e635] font-bold">+{plus}</span> <span className="text-[#93a9d1]">/ {tasks.length}</span></span>
           </div>
-          <label className="flex items-center gap-2 cursor-pointer text-sm">
-            <input type="checkbox" className="w-4 h-4" checked={custom} onChange={e => setCustom(e.target.checked)} />
-            Сам задам тему (иначе нейронка подберёт по школьной программе {grade} класса)
-          </label>
-          {custom && <textarea className="field min-h-[60px]" placeholder="Например: задачи на циклы for со списками" value={promptText} onChange={e => setPromptText(e.target.value)} />}
-          <button className="neon w-full py-2.5 rounded-xl flex items-center justify-center gap-2" onClick={generate} disabled={genBusy}>
-            {genBusy ? <Loader2 className="animate-spin" size={16} /> : <Sparkles size={16} />} Сгенерировать задачи
-          </button>
-          <div className="text-[10px] text-[#5b6c92] text-center">нейросеть: gpt-6-luna · бесплатно для всех</div>
-        </div>
 
-        {tasks.length > 0 && (
-          <>
-            <div className="flex gap-2 flex-wrap items-center">
-              {tasks.map((t, i) => (
-                <button key={i} onClick={() => pick(i)}
-                  className={`ghost px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${sel === i ? '!bg-[rgba(79,125,255,.28)] !text-white' : ''}`}>
-                  #{i + 1}
-                  <span className={`font-extrabold ${t.done ? 'text-[#a3e635]' : t.tried ? 'text-[#f43f5e]' : 'text-[#5b6c92]'}`}>{t.done ? '+' : t.tried ? '−' : '·'}</span>
-                </button>
-              ))}
-              <span className="ml-auto font-mono text-sm"><span className="text-[#a3e635] font-bold">+{plus}</span> <span className="text-[#93a9d1]">/ {tasks.length}</span></span>
+          <div className="grid lg:grid-cols-[340px_1fr] gap-4">
+            <div className="glass rounded-2xl p-5 space-y-3 h-fit lg:sticky lg:top-20">
+              <div className="text-xs font-mono text-[#4f7dff]">ЗАДАЧА {sel + 1} / {tasks.length}</div>
+              <h3 className="font-bold">{tasks[sel].title}</h3>
+              <p className="text-sm whitespace-pre-wrap">{tasks[sel].description}</p>
+              {verdict && (
+                <div className={`rounded-xl p-4 border ${verdict.ok ? 'border-[rgba(163,230,53,.4)] bg-[rgba(163,230,53,.08)]' : 'border-[rgba(244,63,94,.4)] bg-[rgba(244,63,94,.08)]'}`}>
+                  <div className="flex items-center gap-2 font-bold mb-1">
+                    {verdict.ok ? <CheckCircle2 size={18} className="text-[#a3e635]" /> : <XCircle size={18} className="text-[#f43f5e]" />}
+                    <span className={`text-2xl font-extrabold ${verdict.ok ? 'text-[#a3e635]' : 'text-[#f43f5e]'}`}>{verdict.ok ? '+' : '−'}</span>
+                  </div>
+                  <p className="text-sm">{verdict.text}</p>
+                </div>
+              )}
             </div>
-
-            <div className="grid lg:grid-cols-[340px_1fr] gap-4">
-              <div className="glass rounded-2xl p-5 space-y-3 h-fit lg:sticky lg:top-20">
-                <div className="text-xs font-mono text-[#4f7dff]">ЗАДАЧА {sel + 1} / {tasks.length}</div>
-                <h3 className="font-bold">{tasks[sel].title}</h3>
-                <p className="text-sm whitespace-pre-wrap">{tasks[sel].description}</p>
-                {verdict && (
-                  <div className={`rounded-xl p-4 border ${verdict.ok ? 'border-[rgba(163,230,53,.4)] bg-[rgba(163,230,53,.08)]' : 'border-[rgba(244,63,94,.4)] bg-[rgba(244,63,94,.08)]'}`}>
-                    <div className="flex items-center gap-2 font-bold mb-1">
-                      {verdict.ok ? <CheckCircle2 size={18} className="text-[#a3e635]" /> : <XCircle size={18} className="text-[#f43f5e]" />}
-                      <span className={`text-2xl font-extrabold ${verdict.ok ? 'text-[#a3e635]' : 'text-[#f43f5e]'}`}>{verdict.ok ? '+' : '−'}</span>
-                    </div>
-                    <p className="text-sm">{verdict.text}</p>
+            <div className="flex flex-col gap-4 min-w-0">
+              <div className="glass rounded-2xl overflow-hidden flex flex-col" style={{ height: '48vh' }}>
+                <div className="flex items-center gap-2 px-3 py-2 bg-[#070b18] border-b border-[#233052] flex-wrap">
+                  <span className="font-mono text-xs text-[#93a9d1] flex-1">practice.py</span>
+                  <button className="ghost px-2 py-1 rounded text-xs" onClick={() => setCode(tasks[sel].starter_code || '')}><RotateCcw size={12} /></button>
+                  <button className="ghost px-2 py-1 rounded text-xs" onClick={() => setLines([])}><Eraser size={12} /></button>
+                  {runner.status === 'running' ? (
+                    <button className="ghost px-3 py-1.5 rounded-lg text-xs flex items-center gap-1 !text-[#f43f5e]" onClick={stop}><Square size={12} /> Стоп</button>
+                  ) : (
+                    <button className="ghost px-3 py-1.5 rounded-lg text-xs flex items-center gap-1" onClick={run} disabled={runner.status === 'loading' || busy}>
+                      {runner.status === 'loading' ? <><Loader2 size={12} className="animate-spin" /> Python…</> : <><Play size={12} /> Запустить</>}
+                    </button>
+                  )}
+                  <button className="neon px-3 py-1.5 rounded-lg text-xs" onClick={check} disabled={runner.status !== 'ready' || busy}>
+                    {busy ? <Loader2 size={12} className="animate-spin inline" /> : 'Проверить'}
+                  </button>
+                </div>
+                <div className="flex-1">
+                  <Editor height="100%" language="python" theme="vs-dark" value={code} onChange={v => setCode(v ?? '')}
+                    options={{ minimap: { enabled: false }, fontSize: 14, tabSize: 4, insertSpaces: true, autoIndent: 'full', scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 12 } }} />
+                </div>
+              </div>
+              <div ref={consoleRef} className="glass rounded-2xl p-4 font-mono text-sm h-44 overflow-y-auto bg-[#070b18]">
+                <div className="text-[#5b6c92] text-xs uppercase tracking-widest mb-2 flex items-center gap-2"><Terminal size={13} /> Консоль</div>
+                {lines.map((l, i) => <pre key={i} className={`whitespace-pre-wrap ${l.kind === 'err' ? 'text-[#f43f5e]' : l.kind === 'sys' ? 'text-[#93a9d1]' : 'text-[#a3e635]'}`}>{l.text}</pre>)}
+                {inputPrompt !== null && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-[#dbe6ff]">{inputPrompt}</span>
+                    <input autoFocus className="flex-1 bg-transparent border-b border-[#4f7dff] outline-none text-[#dbe6ff] font-mono text-sm"
+                      value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendInput()} />
                   </div>
                 )}
-              </div>
-              <div className="flex flex-col gap-4 min-w-0">
-                <div className="glass rounded-2xl overflow-hidden flex flex-col" style={{ height: '48vh' }}>
-                  <div className="flex items-center gap-2 px-3 py-2 bg-[#070b18] border-b border-[#233052] flex-wrap">
-                    <span className="font-mono text-xs text-[#93a9d1] flex-1">practice.py</span>
-                    <button className="ghost px-2 py-1 rounded text-xs" onClick={() => setCode(tasks[sel].starter_code || '')}><RotateCcw size={12} /></button>
-                    <button className="ghost px-2 py-1 rounded text-xs" onClick={() => setLines([])}><Eraser size={12} /></button>
-                    {runner.status === 'running' ? (
-                      <button className="ghost px-3 py-1.5 rounded-lg text-xs flex items-center gap-1 !text-[#f43f5e]" onClick={stop}><Square size={12} /> Стоп</button>
-                    ) : (
-                      <button className="ghost px-3 py-1.5 rounded-lg text-xs flex items-center gap-1" onClick={run} disabled={runner.status === 'loading' || busy}>
-                        {runner.status === 'loading' ? <><Loader2 size={12} className="animate-spin" /> Python…</> : <><Play size={12} /> Запустить</>}
-                      </button>
-                    )}
-                    <button className="neon px-3 py-1.5 rounded-lg text-xs" onClick={check} disabled={runner.status !== 'ready' || busy}>
-                      {busy ? <Loader2 size={12} className="animate-spin inline" /> : 'Проверить'}
-                    </button>
-                  </div>
-                  <div className="flex-1">
-                    <Editor height="100%" language="python" theme="vs-dark" value={code} onChange={v => setCode(v ?? '')}
-                      options={{ minimap: { enabled: false }, fontSize: 14, tabSize: 4, insertSpaces: true, autoIndent: 'full', scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 12 } }} />
-                  </div>
-                </div>
-                <div ref={consoleRef} className="glass rounded-2xl p-4 font-mono text-sm h-44 overflow-y-auto bg-[#070b18]">
-                  <div className="text-[#5b6c92] text-xs uppercase tracking-widest mb-2 flex items-center gap-2"><Terminal size={13} /> Консоль</div>
-                  {lines.map((l, i) => <pre key={i} className={`whitespace-pre-wrap ${l.kind === 'err' ? 'text-[#f43f5e]' : l.kind === 'sys' ? 'text-[#93a9d1]' : 'text-[#a3e635]'}`}>{l.text}</pre>)}
-                  {inputPrompt !== null && (
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[#dbe6ff]">{inputPrompt}</span>
-                      <input autoFocus className="flex-1 bg-transparent border-b border-[#4f7dff] outline-none text-[#dbe6ff] font-mono text-sm"
-                        value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendInput()} />
-                    </div>
-                  )}
-                  {lines.length === 0 && inputPrompt === null && <span className="text-[#5b6c92] italic">Нажми «Запустить»…</span>}
-                </div>
+                {lines.length === 0 && inputPrompt === null && <span className="text-[#5b6c92] italic">Нажми «Запустить»…</span>}
               </div>
             </div>
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
