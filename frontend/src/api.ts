@@ -170,4 +170,18 @@ export const practiceApi = {
       }),
   check: (d: { description: string; criteria: string; code: string; stdout: string; stderr: string }) =>
     request<{ is_correct: boolean; feedback: string }>('/api/student/practice/check', { method: 'POST', body: { ...d, account_id: studentAccountId() } }),
+
+  // === МЕТОДЫ ДЛЯ МАТЕМАТИКИ ===
+  generateMath: (d: { grade?: number; topic?: string; count?: number }) =>
+    request<{ tasks: { title: string; description: string; starter_code: string; ai_criteria: string }[] }>(
+      '/api/student/practice/math/generate', {
+        method: 'POST',
+        body: { grade: d.grade ?? 7, topic: d.topic ?? 'алгебра', count: d.count ?? 1 },
+      }),
+  checkMathImage: (d: { task_text: string; correct_answer: string; image_base64: string }) =>
+    request<{ is_correct: boolean; score: number; feedback: string; reasoning: string }>(
+      '/api/student/practice/math/check-image', {
+        method: 'POST',
+        body: d
+      }),
 }

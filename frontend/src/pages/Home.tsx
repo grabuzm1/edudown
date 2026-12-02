@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Newspaper, Sparkles, Star, Terminal, Users } from 'lucide-react'
+import { ArrowRight, BookOpen, Calculator, CheckCircle2, GraduationCap, Newspaper, PenTool, Sparkles, Star, Terminal, Users } from 'lucide-react'
 
 interface SiteConfig {
   site_closed: boolean
@@ -34,11 +34,14 @@ export default function Home() {
   )
 
   const features = [
-    { icon: Sparkles, title: 'AI-проверка решений', text: 'Нейросеть оценивает код ученика по критериям, даёт обратную связь и баллы. Недоступна — учитель проверит вручную.' },
-    { icon: Users, title: 'Классы и коды учеников', text: 'Создай класс, добавь учеников — каждый получит личный код. Ученик входит по коду и сразу видит свои активные уроки.' },
-    { icon: Terminal, title: 'Живая песочница Python', text: 'Редактор как в IDE, запуск кода прямо в браузере урока, консоль с выводом и ошибками.' },
-    { icon: Star, title: 'Архив и шаблоны', text: 'Сохраняй удачные уроки в избранное и переиспользуй задания. Архив уроков класса — опубликуй заново в один клик.' },
+    { icon: Sparkles, color: 'text-[#4f7dff]', title: 'AI-проверка решений', text: 'Нейросеть оценивает код ученика по критериям, даёт обратную связь и баллы. Недоступна — учитель проверит вручную.' },
+    { icon: Calculator, color: 'text-violet-500', title: 'Тренировка математики', text: 'Алгебра и геометрия по школьной программе. Решай задачи, проверяй ответы, рисуй на интерактивной доске.' },
+    { icon: PenTool, color: 'text-violet-500', title: 'Доска как в OpenBoard', text: 'Перо, маркер, фигуры, текст, несколько страниц. Полноэкранная доска для решения задач с рисунками.' },
+    { icon: Users, color: 'text-[#4f7dff]', title: 'Классы и коды учеников', text: 'Создай класс, добавь учеников — каждый получит личный код. Ученик входит по коду и сразу видит свои активные уроки.' },
+    { icon: Terminal, color: 'text-[#4f7dff]', title: 'Живая песочница Python', text: 'Редактор как в IDE, запуск кода прямо в браузере урока, консоль с выводом и ошибками.' },
+    { icon: Star, color: 'text-[#4f7dff]', title: 'Архив и шаблоны', text: 'Сохраняй удачные уроки в избранное и переиспользуй задания. Архив уроков класса — опубликуй заново в один клик.' },
   ]
+
   const steps = [
     ['1', 'Создай урок', 'Вручную или сгенерируй задания через AI-конструктор'],
     ['2', 'Ученики входят', 'По коду урока или личному коду ученика из класса'],
@@ -66,7 +69,7 @@ export default function Home() {
 
       <section className="text-center space-y-6 max-w-3xl mx-auto">
         <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-1.5 text-xs text-[#93a9d1]">
-          <Sparkles size={13} className="text-[#4f7dff] hero-float" /> AI-платформа для уроков информатики
+          <Sparkles size={13} className="text-[#4f7dff] hero-float" /> AI-платформа для уроков информатики и математики
         </div>
         <h1 className="text-5xl sm:text-6xl font-extrabold leading-tight">
           Уроки Python,{' '}
@@ -84,16 +87,20 @@ export default function Home() {
             onClick={() => nav(localStorage.getItem('student_token') ? '/workspace' : '/join')}>
             <GraduationCap size={17} /> Я ученик — войти на урок
           </button>
+          <button className="ghost px-6 py-3 rounded-xl font-semibold flex items-center gap-2" onClick={() => nav('/practice')}>
+            <Calculator size={17} /> Тренировка
+          </button>
           <button className="ghost px-6 py-3 rounded-xl font-semibold flex items-center gap-2" onClick={() => nav('/updates')}>
             <Newspaper size={17} /> Что нового
           </button>
         </div>
       </section>
 
-      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Фичи — 6 карточек, сетка 3 колонки */}
+      <section className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {features.map(f => (
           <div key={f.title} className="glass feature-card rounded-2xl p-5 space-y-3">
-            <f.icon size={26} className="text-[#4f7dff]" />
+            <f.icon size={26} className={f.color} />
             <h3 className="font-bold">{f.title}</h3>
             <p className="text-sm text-[#93a9d1] leading-relaxed">{f.text}</p>
           </div>

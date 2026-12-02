@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, BookOpen, Key, Loader2, Sparkles, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Key, Loader2, Users } from 'lucide-react'
 import { studentApi, errText, type LessonsByCode } from '../api'
 import { useToast } from '../context/ToastContext'
 
@@ -79,9 +79,6 @@ export default function StudentJoin() {
         </button>
         <button className="ghost w-full py-4 rounded-xl text-sm flex items-center justify-center gap-2" onClick={() => { setLessonType('regular'); setStep('auth') }}>
           <BookOpen size={16} /> Обычный урок (по коду)
-        </button>
-        <button className="neon w-full py-3 rounded-xl text-sm flex items-center justify-center gap-2" onClick={() => nav('/practice')}>
-          <Sparkles size={16} /> Тренировка (без урока)
         </button>
       </div>
     </div>

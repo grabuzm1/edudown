@@ -88,7 +88,7 @@ def _parse(text):
     raise RuntimeError("модель вернула не-JSON: " + text[:160])
 
 
-# ═══ CHATGPT через AITunnel — основная модель для всех (сайт бесплатный) ═══
+# ═══ CHATGPT через AITunnel — основная модель для кода и текста ═══
 async def _aitunnel(prompt, temp, json_mode):
     key = _atkey()
     if not key:
@@ -105,7 +105,6 @@ async def _aitunnel(prompt, temp, json_mode):
     timeout = float(getattr(settings, "AITUNNEL_TIMEOUT", 45))
     async with httpx.AsyncClient(timeout=timeout) as c:
         r = await c.post(base + "/chat/completions", headers=headers, json=body)
-        # если шлюз не принимает reasoning_effort — повторим без него
         if r.status_code == 400 and "reasoning_effort" in r.text and "reasoning_effort" in body:
             body.pop("reasoning_effort", None)
             r = await c.post(base + "/chat/completions", headers=headers, json=body)
@@ -122,44 +121,7 @@ async def _aitunnel(prompt, temp, json_mode):
         return text, "aitunnel:" + model
 
 
-# ═══ GIGACHAT (ЗАКОММЕНТИРОВАНО — сайт сейчас бесплатный, но код сохранён) ═══
-# _gc_client = None
-#
-#
-# def _get_gc():
-#     global _gc_client
-#     if _gc_client is None:
-#         from gigachat import GigaChat
-#         _gc_client = GigaChat(
-#             base_url=getattr(settings, "GIGACHAT_BASE_URL", "https://api.giga.chat/v1"),
-#             credentials=(getattr(settings, "GIGACHAT_AUTH_KEY", "") or "").strip(),
-#             scope=getattr(settings, "GIGACHAT_SCOPE", "GIGACHAT_API_PERS"),
-#             verify_ssl_certs=bool(getattr(settings, "GIGACHAT_VERIFY_SSL", False)),
-#         )
-#     return _gc_client
-#
-#
-# def _gigachat_sync(prompt, temp):
-#     from gigachat.models import Chat, Messages, MessagesRole
-#     chat = Chat(model=getattr(settings, "GIGACHAT_MODEL", "GigaChat-3-Ultra"),
-#                 messages=[Messages(role=MessagesRole.USER, content=prompt)],
-#                 temperature=temp, max_tokens=4096)
-#     resp = _get_gc().chat(chat)
-#     return resp.choices[0].message.content or ""
-#
-#
-# async def _gigachat(prompt, temp, json_mode):
-#     if not (getattr(settings, "GIGACHAT_AUTH_KEY", "") or "").strip():
-#         raise RuntimeError("GIGACHAT_AUTH_KEY не задан")
-#     text = await asyncio.to_thread(_gigachat_sync, prompt, temp)
-#     if not text.strip():
-#         raise RuntimeError("GigaChat пустой ответ")
-#     return text, "gigachat:" + getattr(settings, "GIGACHAT_MODEL", "GigaChat-3-Ultra")
-
-
-# ═══ МАРШРУТИЗАТОР: всегда идём в ChatGPT (AITunnel) ═══
 async def ask(prompt, temp=0.4, json_mode=True, tier="free"):
-    # Сайт полностью бесплатный: используем только ChatGPT через AITunnel.
     order = [_aitunnel]
     errs = []
     for fn in order:
@@ -170,26 +132,30 @@ async def ask(prompt, temp=0.4, json_mode=True, tier="free"):
     raise RuntimeError(" | ".join(errs))
 
 
-# ═══ ПРОВЕРКА РЕШЕНИЯ ═══
+# ═══ ПРОВЕРКА РЕШЕНИЯ (PYTHON) ═══
 _CHECK_JSON = '{"is_correct": true или false, "score": число 0-100, "feedback": "2-3 предложения ученику", "reasoning": "обоснование для учителя"}'
 
 
 async def check_with_ai(task_description, task_criteria, ai_system_prompt, student_code, stdout, stderr, tier="free"):
-    persona = (ai_system_prompt or "").strip() or "Ты строгий, но справедливый учитель информатики. Пиши по-русски на «ты»."
+    persona = (
+                          ai_system_prompt or "").strip() or "Ты строгий, но справедливый учитель информатики. Пиши по-русски на «ты»."
     prompt = (
-        persona + "\n\nТВОЯ ЕДИНСТВЕННАЯ ЗАДАЧА: проверить, выполнил ли ученик задание.\n\n"
-        "ЗАДАНИЕ:\n" + (task_description or "") + "\n\n"
-        "КРИТЕРИИ:\n" + (task_criteria or "Программа должна работать без ошибок и выполнять условие.") + "\n\n"
-        "КОД УЧЕНИКА:\n" + (student_code or "") + "\n\n"
-        "stdout:\n" + (stdout or "(пусто)") + "\n\nstderr:\n" + (stderr or "(нет)") + "\n\n"
-        "ПРАВИЛА:\n"
-        "1. Если stdout соответствует заданию — ВЕРНО, независимо от способа (print(7)/x=7;print(x)/print(\"7\") для «выведи 7» — верно; любое имя для «введи своё имя» — верно).\n"
-        "2. Если требуется число/арифметика — обязателен int(input())/float(input()); строковая склейка вместо математики (2+2=22) — НЕ засчитывай. Обязательная конструкция (for/def/int) без неё score 60-80, не 0.\n"
-        "3. stderr не пустой — НЕВЕРНО 0-20. stdout пустой при требовании вывода — НЕВЕРНО 0-30.\n"
-        "4. Шкала: 100 верно; 80-90 пропущена необязательная конструкция; 60-70 частично; 30-50 вывод неверный; 0-20 упало/пусто.\n"
-        "5. Если в КОДЕ нет `def` или `return`, но в критериях или задании НЕТ прямого требования их использовать — это НЕ ОШИБКА. Не снижай балл и не пиши \"создай функцию\", если в критериях написано только \"вывод: 25\". Оценка ставится строго по выводу (stdout) и тем конструкциям, которые ПРЯМО указаны в критериях.\n"
-        "ЗАПРЕЩЕНО искать «вывод содержит»/expected_output, снижать за стиль, требовать лишнее.\n\n"
-        "ВЕРНИ СТРОГО JSON-объект без markdown:\n" + _CHECK_JSON
+            persona + "\n\nТВОЯ ЕДИНСТВЕННАЯ ЗАДАЧА: проверить, выполнил ли ученик задание.\n\n"
+                      "ЗАДАНИЕ:\n" + (task_description or "") + "\n\n"
+                                                                "КРИТЕРИИ:\n" + (
+                        task_criteria or "Программа должна работать без ошибок и выполнять условие.") + "\n\n"
+                                                                                                        "КОД УЧЕНИКА:\n" + (
+                        student_code or "") + "\n\n"
+                                              "stdout:\n" + (stdout or "(пусто)") + "\n\nstderr:\n" + (
+                        stderr or "(нет)") + "\n\n"
+                                             "ПРАВИЛА:\n"
+                                             "1. Если stdout соответствует заданию — ВЕРНО, независимо от способа (print(7)/x=7;print(x)/print(\"7\") для «выведи 7» — верно; любое имя для «введи своё имя» — верно).\n"
+                                             "2. Если требуется число/арифметика — обязателен int(input())/float(input()); строковая склейка вместо математики (2+2=22) — НЕ засчитывай. Обязательная конструкция (for/def/int) без неё score 60-80, не 0.\n"
+                                             "3. stderr не пустой — НЕВЕРНО 0-20. stdout пустой при требовании вывода — НЕВЕРНО 0-30.\n"
+                                             "4. Шкала: 100 верно; 80-90 пропущена необязательная конструкция; 60-70 частично; 30-50 вывод неверный; 0-20 упало/пусто.\n"
+                                             "5. Если в КОДЕ нет `def` или `return`, но в критериях или задании НЕТ прямого требования их использовать — это НЕ ОШИБКА. Не снижай балл и не пиши \"создай функцию\", если в критериях написано только \"вывод: 25\". Оценка ставится строго по выводу (stdout) и тем конструкциям, которые ПРЯМО указаны в критериях.\n"
+                                             "ЗАПРЕЩЕНО искать «вывод содержит»/expected_output, снижать за стиль, требовать лишнее.\n\n"
+                                             "ВЕРНИ СТРОГО JSON-объект без markdown:\n" + _CHECK_JSON
     )
     try:
         text, provider = await ask(prompt, 0.1, True)
@@ -210,7 +176,7 @@ async def check_with_ai(task_description, task_criteria, ai_system_prompt, stude
         }
 
 
-# ═══ ПРОГРАММА КЛАССОВ ═══
+# ═══ ПРОГРАММА КЛАССОВ (PYTHON) ═══
 def curriculum_hint(grade):
     if not grade:
         return ""
@@ -234,13 +200,14 @@ def curriculum_hint(grade):
         prog, forb = "ЕГЭ 11: ООП class, рекурсия, ДП basics, теория игр 19-21, обработка строк/файлов 24-27.", "задачи 1-8 класса (выведи 7) НЕДОПУСТИМЫ."
         beg, mid, adv = "простой класс Point с distance_to; подсчёт символов.", "класс с методами; ДП 1D; игра с кучей.", "ЕГЭ 19-21 или 24-27 полностью."
     return (
-        "\n\nСТРОГО ПО ПРОГРАММЕ " + str(g) + " КЛАССА:\nПрограмма: " + prog + "\nЗАПРЕЩЕНО: " + forb +
-        "\nУровни ВНУТРИ программы " + str(g) + " класса:\n- начинающий = " + beg + "\n- средний = " + mid + "\n- опытный = " + adv +
-        "\nВАЖНО: класс=ТЕМА, уровень=СЛОЖНОСТЬ внутри темы. Для 11 класса даже начинающий — задача 11 класса, не 5-го."
+            "\n\nСТРОГО ПО ПРОГРАММЕ " + str(g) + " КЛАССА:\nПрограмма: " + prog + "\nЗАПРЕЩЕНО: " + forb +
+            "\nУровни ВНУТРИ программы " + str(
+        g) + " класса:\n- начинающий = " + beg + "\n- средний = " + mid + "\n- опытный = " + adv +
+            "\nВАЖНО: класс=ТЕМА, уровень=СЛОЖНОСТЬ внутри темы. Для 11 класса даже начинающий — задача 11 класса, не 5-го."
     )
 
 
-# ═══ ПРОМПТ ДЛЯ ГЕНЕРАЦИИ (оставлен как был — хороший) ═══
+# ═══ ПРОМПТ ДЛЯ ГЕНЕРАЦИИ PYTHON ═══
 _GEN_JSON = """{
 "tasks": [
 {
@@ -257,21 +224,23 @@ async def generate_tasks(brief, count=3, level="начинающий", class_num
     count = max(1, min(6, int(count)))
     hint = curriculum_hint(grade or class_number)
     prompt = (
-        "Ты — опытный методист по Python. Твоя задача: сгенерировать ровно " + str(count) + " заданий для школьников.\n\n"
-        "ОГРАНИЧЕНИЯ КЛАССА (ЖЕСТКО):\n" + hint + "\n"
-        "Если в описании учителя есть противоречие с программой класса (например, просят словари для 5 класса) — ИГНОРИРУЙ описание и делай строго по программе класса.\n\n"
-        "ФОРМАТ ОТВЕТА:\n"
-        "Верни СТРОГО валидный JSON-объект без markdown-разметки, без приветствий и без мыслей вслух.\n"
-        "Схема:\n" + _GEN_JSON + "\n\n"
-        "ЖЕСТКИЕ ПРАВИЛА:\n"
-        "1. Ровно " + str(count) + " заданий. Больше или меньше — ЗАПРЕЩЕНО.\n"
-        "2. В description НЕЛЬЗЯ писать код или многострочные куски. Только текст условия с примером ввода/вывода.\n"
-        "3. В ai_criteria пиши только конкретные проверяемые факты: что должно быть в stdout (число/строка) и какие конструкции обязательны (input, print, for, def и т.д.).\n"
-        "4. Не пиши решения задач в самом задании.\n"
-        "5. Ответ должен быть ТОЛЬКО JSON. Любой другой текст (даже 'Вот ваши задания') вызовет ошибку парсинга.\n"
-        "6. ВНИМАНИЕ: Для классов 1-7 слово \"функция\" и требование \"напиши функцию\" ЗАПРЕЩЕНО. Пиши \"Напиши программу\", \"Вычисли\", \"Реализуй алгоритм\". Задания на `def` разрешены только с 8 класса.\n"
-        "\n"
-        "ЗАПРОС УЧИТЕЛЯ: «" + brief + "». Уровень: " + level + "."
+            "Ты — опытный методист по Python. Твоя задача: сгенерировать ровно " + str(
+        count) + " заданий для школьников.\n\n"
+                 "ОГРАНИЧЕНИЯ КЛАССА (ЖЕСТКО):\n" + hint + "\n"
+                                                           "Если в описании учителя есть противоречие с программой класса (например, просят словари для 5 класса) — ИГНОРИРУЙ описание и делай строго по программе класса.\n\n"
+                                                           "ФОРМАТ ОТВЕТА:\n"
+                                                           "Верни СТРОГО валидный JSON-объект без markdown-разметки, без приветствий и без мыслей вслух.\n"
+                                                           "Схема:\n" + _GEN_JSON + "\n\n"
+                                                                                    "ЖЕСТКИЕ ПРАВИЛА:\n"
+                                                                                    "1. Ровно " + str(
+        count) + " заданий. Больше или меньше — ЗАПРЕЩЕНО.\n"
+                 "2. В description НЕЛЬЗЯ писать код или многострочные куски. Только текст условия с примером ввода/вывода.\n"
+                 "3. В ai_criteria пиши только конкретные проверяемые факты: что должно быть в stdout (число/строка) и какие конструкции обязательны (input, print, for, def и т.д.).\n"
+                 "4. Не пиши решения задач в самом задании.\n"
+                 "5. Ответ должен быть ТОЛЬКО JSON. Любой другой текст (даже 'Вот ваши задания') вызовет ошибку парсинга.\n"
+                 "6. ВНИМАНИЕ: Для классов 1-7 слово \"функция\" и требование \"напиши функцию\" ЗАПРЕЩЕНО. Пиши \"Напиши программу\", \"Вычисли\", \"Реализуй алгоритм\". Задания на `def` разрешены только с 8 класса.\n"
+                 "\n"
+                 "ЗАПРОС УЧИТЕЛЯ: «" + brief + "». Уровень: " + level + "."
     )
     text, _ = await ask(prompt, 0.7, True)
     data = _parse(text)
@@ -308,7 +277,7 @@ async def generate_tasks(brief, count=3, level="начинающий", class_num
 async def practice_generate(grade, level, custom, prompt_text, count=3, tier="free"):
     count = max(1, min(6, int(count)))
     brief = prompt_text.strip() if (custom and prompt_text.strip()) else (
-        "Подбери тренировочные задачи по программе " + str(grade) + " класса, уровень " + level
+            "Подбери тренировочные задачи по программе " + str(grade) + " класса, уровень " + level
     )
     return await generate_tasks(brief, count, level, grade=grade, tier=tier)
 
@@ -316,6 +285,84 @@ async def practice_generate(grade, level, custom, prompt_text, count=3, tier="fr
 async def practice_check(description, criteria, code, stdout, stderr, tier="free"):
     v = await check_with_ai(description, criteria, "", code, stdout, stderr, tier)
     return {"is_correct": bool(v.get("is_correct")), "feedback": str(v.get("feedback", ""))}
+
+
+# ═══ МАТЕМАТИКА: ГЕНЕРАЦИЯ ═══
+async def generate_math_task(grade: int, topic: str):
+    prompt = f"""Ты — репетитор по математике. Сгенерируй ОДНУ задачу по теме "{topic}" для {grade} класса.
+Верни СТРОГО JSON:
+{{
+  "title": "Короткое название",
+  "description": "Условие задачи без решения",
+  "answer": "Правильный ответ (только число или короткое выражение)"
+}}
+Пиши только текст задачи, никакого кода и Python. Только математика.
+"""
+    text, _ = await ask(prompt, 0.7, True)
+    v = _parse(text)
+    if isinstance(v, list):
+        v = v[0]
+    return {
+        "title": str(v.get("title", "Задача")),
+        "description": str(v.get("description", "")),
+        "starter_code": "",
+        "ai_criteria": str(v.get("answer", ""))
+    }
+
+
+# ═══ МАТЕМАТИКА: ПРОВЕРКА ДОСКИ (VISION) ═══
+async def check_math_board(image_base64: str, task_text: str, task_answer: str) -> dict:
+    if "," in image_base64:
+        image_base64 = image_base64.split(",")[1]
+
+    prompt = f"""Ты — учитель математики. Проверь решение ученика.
+ЗАДАНИЕ: {task_text}
+ПРАВИЛЬНЫЙ ОТВЕТ: {task_answer}
+
+На картинке рукописное решение ученика.
+1. Распознай, что написано.
+2. Сравни с правильным ответом.
+3. Если верно — is_correct=true, score=100. Если нет — false, score=0.
+
+Верни СТРОГО JSON:
+{{"is_correct": true/false, "score": 0-100, "feedback": "текст", "reasoning": "что написано"}}
+"""
+    try:
+        key = _atkey()
+        base = (getattr(settings, "AITUNNEL_BASE_URL", "") or "").rstrip("/")
+        # Модель для Vision. Можно поменять на "claude-sonnet-4.6" или "gemini-2.5-flash"
+        model = "gpt-4o"
+
+        body = {
+            "model": model,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image_base64}"}}
+                ]
+            }],
+            "max_tokens": 1000,
+            "response_format": {"type": "json_object"}
+        }
+
+        async with httpx.AsyncClient(timeout=60.0) as c:
+            r = await c.post(base + "/chat/completions",
+                             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                             json=body)
+            if r.status_code != 200:
+                raise RuntimeError(f"Vision API {r.status_code}: {r.text[:200]}")
+
+            text = r.json()["choices"][0]["message"]["content"]
+            v = _parse(text)
+            return {
+                "is_correct": bool(v.get("is_correct", False)),
+                "score": int(v.get("score", 0)),
+                "feedback": str(v.get("feedback", "")),
+                "reasoning": str(v.get("reasoning", ""))
+            }
+    except Exception as e:
+        return {"is_correct": False, "score": 0, "feedback": f"Ошибка проверки: {e}", "reasoning": ""}
 
 
 _cache = {"ts": 0.0, "ok": False, "provider": None, "error": None}

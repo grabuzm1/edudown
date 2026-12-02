@@ -1140,6 +1140,27 @@ def _engine_tier(engine: str | None, fallback: str) -> str:
 
 practice = APIRouter(prefix="/api/student/practice", tags=["practice"])
 
+class MathGenIn(BaseModel):
+    grade: int = 7
+    topic: str = "алгебра"
+    count: int = 1
+
+class MathCheckIn(BaseModel):
+    task_text: str
+    correct_answer: str
+    image_base64: str
+
+@practice.post("/math/generate")
+async def math_generate(data: MathGenIn, db: AsyncSession = Depends(get_db)):
+    from ai_checker import generate_math_task
+    tasks = [await generate_math_task(data.grade, data.topic) for _ in range(data.count)]
+    return {"tasks": tasks}
+
+@practice.post("/math/check-image")
+async def math_check_image(data: MathCheckIn):
+    from ai_checker import check_math_board
+    res = await check_math_board(data.image_base64, data.task_text, data.correct_answer)
+    return res
 
 @practice.post("/generate")
 async def practice_gen(data: PracticeGenIn | None = None, db: AsyncSession = Depends(get_db)):

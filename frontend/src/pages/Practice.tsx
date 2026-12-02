@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Editor from '@monaco-editor/react'
-import { ArrowLeft, CheckCircle2, Eraser, Loader2, Moon, Play, RotateCcw, Sparkles, Square, Sun, Terminal, XCircle } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Eraser, Loader2, Moon, Play, RotateCcw, Sparkles, Square, Sun, Terminal, XCircle, Calculator } from 'lucide-react'
 import { practiceApi, errText } from '../api'
 import { useToast } from '../context/ToastContext'
 import { useTheme } from '../context/ThemeContext'
@@ -73,10 +73,15 @@ export default function Practice() {
     <div className="rise space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold flex items-center gap-2"><Sparkles size={22} className="text-[#4f7dff]" /> Тренировка</h2>
+          <h2 className="text-2xl font-extrabold flex items-center gap-2"><Sparkles size={22} className="text-[#4f7dff]" /> Тренировка Python</h2>
           <p className="text-sm text-[#93a9d1]">Решай задачи по своему уровню — без урока и оценок</p>
         </div>
         <div className="flex items-center gap-2">
+          {/* Кнопка перехода на математику */}
+          <button className="ghost px-3 py-2 rounded-xl text-xs flex items-center gap-1 !border-[#4f7dff]/40 !text-[#4f7dff]" onClick={() => nav('/practice/math')}>
+            <Calculator size={14} /> Математика
+          </button>
+
           <button className="ghost p-2 rounded-xl" onClick={toggle} title={theme === 'light' ? 'Тёмная тема' : 'Светлая тема'}>
             {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
           </button>
