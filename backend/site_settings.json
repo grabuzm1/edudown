@@ -1,0 +1,13 @@
+{
+  "site_closed": true,
+  "site_closed_message": "Идут технические работы. Скоро вернёмся.",
+  "global_theme": "default",
+  "banner_enabled": true,
+  "banner_transparent": false,
+  "banner_title": "Замена серверов",
+  "banner_text": "1 декабря все сервисы (imdown.pro, EduDown Pro и др.) могут работать нестабильно. Мы проводим плановое улучшение серверного оборудования и обновление инфраструктуры. Приносим извинения за возможные неудобства.",
+  "banner_emoji": "",
+  "banner_clickable": false,
+  "banner_link": "",
+  "banner_bg": "#003a66"
+}

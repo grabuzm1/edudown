@@ -1,0 +1,13 @@
+{
+  "site_closed": false,
+  "site_closed_message": "Сайт временно недоступен",
+  "global_theme": "",
+  "banner_enabled": false,
+  "banner_transparent": false,
+  "banner_title": "",
+  "banner_text": "",
+  "banner_emoji": "",
+  "banner_clickable": true,
+  "banner_link": "",
+  "banner_bg": "#ff7a00"
+}
