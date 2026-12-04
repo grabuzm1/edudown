@@ -24,5 +24,11 @@ jobs:
               .venv/bin/pip install -r requirements.txt
             fi
             
+            # Собираем фронтенд: nginx отдаёт frontend/dist, а dist не хранится в git
+            cd /var/www/edudown/frontend
+            npm ci --no-audit --no-fund
+            npm run build
+
             # Перезапускаем службу через systemd (безопасно и надежно)
             systemctl restart edudown
+            systemctl reload nginx
