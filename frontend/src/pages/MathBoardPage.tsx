@@ -149,7 +149,6 @@ const getBackgroundStyle = (bg: BoardBackground, step: number): CSSProperties =>
 export default function MathBoardPage({
   tasks,
   selected,
-  grade,
   busy,
   verdict,
   onBack,
