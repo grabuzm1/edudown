@@ -44,6 +44,19 @@ export default function LessonDrawer({ id, onClose }: { id: string; onClose: () 
   const [viewWork, setViewWork] = useState<{ sessionId: string; name: string } | null>(null)
 
   const load = useCallback(async () => { try { setL(await teacherApi.lesson(id)) } catch (e) { toast(errText(e), 'err') } }, [id, toast])
+  const [gradeBusy, setGradeBusy] = useState(false)
+
+  // Конец урока: ИИ предлагает оценки; ученик их не видит, пока учитель не подтвердит
+  const finishLesson = async () => {
+    setGradeBusy(true)
+    try { const r = await teacherApi.finishLesson(id); toast(`Оценки предложены ИИ: ${r.suggested}`); await load() }
+    catch (e) { toast(errText(e), 'err') } finally { setGradeBusy(false) }
+  }
+  const publishGrades = async () => {
+    setGradeBusy(true)
+    try { const r = await teacherApi.publishGrades(id); toast(`Оценки опубликованы: ${r.published}`); await load() }
+    catch (e) { toast(errText(e), 'err') } finally { setGradeBusy(false) }
+  }
   useEffect(() => { load() }, [load])
 
   useEffect(() => {
@@ -128,6 +141,15 @@ export default function LessonDrawer({ id, onClose }: { id: string; onClose: () 
 
             {tab === 'students' && (
               <div className="space-y-3">
+                <div className="glass rounded-xl p-3 flex flex-wrap items-center gap-2">
+                  <button className="ghost px-3 py-2 rounded-lg text-sm flex items-center gap-1" onClick={finishLesson} disabled={gradeBusy}>
+                    <Sparkles size={14} /> Завершить урок: предложить оценки ИИ
+                  </button>
+                  <button className="neon px-3 py-2 rounded-lg text-sm flex items-center gap-1" onClick={publishGrades} disabled={gradeBusy}>
+                    <CheckCircle2 size={14} /> Подтвердить оценки ученикам
+                  </button>
+                  <span className="text-xs text-[#93a9d1]">Ученик увидит оценку только после подтверждения.</span>
+                </div>
                 <p className="text-xs text-[#93a9d1]">Итог считается по плюсам: сделал «+», не сделал «−». Оценка в журнал: 5 ≥ 90%, 4 ≥ 70%, 3 ≥ 50%, иначе 2. Можно переопределить вручную.</p>
                 {(l.students ?? []).length === 0 && (
                   <p className="text-[#93a9d1] text-sm glass rounded-xl p-4">Ещё никто не вошёл.</p>
@@ -146,6 +168,12 @@ export default function LessonDrawer({ id, onClose }: { id: string; onClose: () 
                       <span className="text-[#93a9d1] text-xs">/ {s.total_tasks}</span>
                     </div>
                     <GradeConverter s={s} onSaved={load} />
+                    {s.grade_status === 'suggested' && (
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[rgba(79,125,255,.15)] text-[#4f7dff]" title="Оценка, которую предложил ИИ">ИИ: {s.ai_grade ?? '—'}</span>
+                    )}
+                    {s.grade_status === 'published' && (
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[rgba(163,230,53,.18)] text-[#4d7c0f]">опубликовано</span>
+                    )}
                     <button className="neon px-3 py-1.5 rounded-lg text-xs flex items-center gap-1" onClick={() => setViewWork({ sessionId: s.session_id, name: s.display_name })}>
                       <Eye size={13} /> Работы
                     </button>

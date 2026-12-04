@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { BookOpen, GraduationCap, Loader2, Lock, Sparkles } from 'lucide-react'
+import { LayoutDashboard, LogIn, Loader2, Lock, Sparkles } from 'lucide-react'
+import { cabinetPath } from '../accountApi'
 
 export default function Layout() {
   const nav = useNavigate()
@@ -69,14 +70,17 @@ export default function Layout() {
     <div className="min-h-screen flex flex-col">
       <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-          <button className="flex items-center gap-2 font-extrabold text-lg" onClick={() => nav('/')}>
+          <button className="logo-btn flex items-center gap-2 font-extrabold text-lg" onClick={() => nav('/')}>
             <Sparkles size={20} className="text-[#ff6b4a]" />
             <span className="bg-clip-text text-transparent bg-gradient-to-r from-[#4f7dff] to-[#8b5cf6]">EduDown</span>
             <span className="text-xs text-[#93a9d1] font-normal">pro</span>
           </button>
           <div className="flex items-center gap-2">
-            <button className="ghost px-3 py-1.5 rounded-xl text-xs flex items-center gap-1" onClick={() => nav('/auth')}><BookOpen size={13} /> Учитель</button>
-            <button className="ghost px-3 py-1.5 rounded-xl text-xs flex items-center gap-1" onClick={() => nav('/join')}><GraduationCap size={13} /> Ученик</button>
+            {cabinetPath() ? (
+              <button className="ghost px-3 py-1.5 rounded-xl text-xs flex items-center gap-1" onClick={() => nav(cabinetPath()!)}><LayoutDashboard size={13} /> Кабинет</button>
+            ) : (
+              <button className="neon px-4 py-1.5 rounded-xl text-xs flex items-center gap-1" onClick={() => nav('/login')}><LogIn size={13} /> Войти</button>
+            )}
           </div>
         </div>
       </header>

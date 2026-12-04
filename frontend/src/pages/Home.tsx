@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, BookOpen, Calculator, CheckCircle2, GraduationCap, Newspaper, PenTool, Sparkles, Star, Terminal, Users } from 'lucide-react'
+import { ArrowRight, Calculator, CheckCircle2, LogIn, Newspaper, PenTool, Sparkles, Star, Terminal, Users } from 'lucide-react'
+import { cabinetPath } from '../accountApi'
 
 interface SiteConfig {
   site_closed: boolean
@@ -44,7 +45,7 @@ export default function Home() {
 
   const steps = [
     ['1', 'Создай урок', 'Вручную или сгенерируй задания через AI-конструктор'],
-    ['2', 'Ученики входят', 'По коду урока или личному коду ученика из класса'],
+    ['2', 'Ученики входят', 'Каждый ученик заходит в свой кабинет: оценки, журнал и личная тренировка'],
     ['3', 'AI проверяет', 'Мгновенный вердикт, баллы и подсказки ученику'],
     ['4', 'Ты оцениваешь', 'Смотришь код и вывод, ставишь свою оценку: ++ / + / ± / − / −−'],
   ]
@@ -79,13 +80,8 @@ export default function Home() {
           Создавай задания за минуту, выдавай классу коды доступа и получай проверенные работы учеников — без ручной рутины.
         </p>
         <div className="flex flex-wrap gap-3 justify-center">
-          <button className="neon px-6 py-3 rounded-xl font-semibold flex items-center gap-2"
-            onClick={() => nav(localStorage.getItem('teacher_token') ? '/teacher' : '/auth')}>
-            <BookOpen size={17} /> Начать как учитель <ArrowRight size={16} />
-          </button>
-          <button className="ghost px-6 py-3 rounded-xl font-semibold flex items-center gap-2"
-            onClick={() => nav(localStorage.getItem('student_token') ? '/workspace' : '/join')}>
-            <GraduationCap size={17} /> Я ученик — войти на урок
+          <button className="neon px-6 py-3 rounded-xl font-semibold flex items-center gap-2" onClick={() => nav(cabinetPath() ?? '/login')}>
+            <LogIn size={17} /> Войти <ArrowRight size={16} />
           </button>
           <button className="ghost px-6 py-3 rounded-xl font-semibold flex items-center gap-2" onClick={() => nav('/practice')}>
             <Calculator size={17} /> Тренировка

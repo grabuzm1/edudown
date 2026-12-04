@@ -30,10 +30,11 @@ from auth import (
     get_current_teacher, hash_password, verify_password,
 )
 from models import (
-    AIReview, Class, ClassStudent, FavoriteLesson, Grade, Lesson,
+    AIReview, Class, ClassStudent, FavoriteLesson, Grade, Lesson, LearningEvent,
     StudentAccount, StudentSession, Submission, Task, Teacher,
 )
 from ai_checker import router as ai_router, check_with_ai
+from account import auth_router, account_router, teacher_grades_router
 
 settings = get_settings()
 
@@ -328,6 +329,10 @@ async def review_background(submission_id: str):
             db.add(AIReview(submission_id=sub.id, is_correct=v["is_correct"], score=v["score"],
                             feedback=v["feedback"], reasoning=v["reasoning"], raw_llm_response=v))
             sub.status = "completed"
+            if sess and sess.account_id and task:
+                # память ученика: каждый результат задания попадает в его «журнал знаний»
+                db.add(LearningEvent(account_id=sess.account_id, topic=task.title,
+                                     correct=bool(v["is_correct"]), source="lesson"))
             if sess:
                 plus, minus, total, _ = await session_progress(sess, db)
                 if v["is_correct"]:
@@ -488,6 +493,8 @@ async def get_lesson(lesson_id: str, t: Teacher = Depends(get_current_teacher), 
             "is_completed": total > 0 and plus == total,
             "plus": plus, "minus": minus, "total_tasks": total,
             "journal_grade": auto,
+            "ai_grade": g.ai_grade if g else None,
+            "grade_status": g.status if g else "pending",
             "teacher_grade": g.teacher_grade if g else None,
             "final_grade": (g.teacher_grade if g and g.teacher_grade else auto),
             "teacher_comment": g.teacher_comment if g else "",
@@ -961,6 +968,18 @@ def task_payload(t: Task, idx: int, total: int, sess: StudentSession, plus: int,
             "completed": bool(sess.is_completed), "plus": plus, "minus": minus}
 
 
+async def _class_student_for(db, lesson: Lesson, acc, surname: str, name: str):
+    """Ученик класса урока: сначала по аккаунту, потом по фамилии и имени из списка класса."""
+    if acc:
+        st = (await db.execute(select(ClassStudent).where(
+            ClassStudent.class_id == lesson.class_id, ClassStudent.account_id == acc.id))).scalars().first()
+        if st:
+            return st
+    sn, nm = surname.strip().lower(), name.strip().lower()
+    rows = (await db.execute(select(ClassStudent).where(ClassStudent.class_id == lesson.class_id))).scalars().all()
+    return next((r for r in rows if r.surname.strip().lower() == sn and r.name.strip().lower() == nm), None)
+
+
 @student.post("/join")
 async def join(data: JoinIn, db: AsyncSession = Depends(get_db)):
     lesson = (await db.execute(select(Lesson).where(Lesson.access_code == data.access_code.strip().upper()))).scalar_one_or_none()
@@ -968,13 +987,27 @@ async def join(data: JoinIn, db: AsyncSession = Depends(get_db)):
         raise HTTPException(404, "Урок не найден. Проверь код.")
     if not lesson.is_published:
         raise HTTPException(403, "Урок ещё не опубликован учителем.")
-    if lesson.class_id:
-        raise HTTPException(400, "Этот урок привязан к классу. Входи по коду ученика.")
     acc = None
     if data.account_id:
         acc = (await db.execute(select(StudentAccount).where(StudentAccount.id == data.account_id))).scalar_one_or_none()
     sn = acc.surname if acc else data.surname
     nm = acc.name if acc else data.name
+    if lesson.class_id:
+        # урок от класса: ученика находим в списке класса по аккаунту или по фамилии и имени
+        st = await _class_student_for(db, lesson, acc, sn, nm)
+        if not st:
+            raise HTTPException(404, "Тебя нет в списке класса этого урока. Проверь фамилию и имя.")
+        existing = await find_existing_session(db, lesson.id, student_id=st.id)
+        if existing:
+            return {"session_token": existing.session_token, "lesson_title": lesson.title,
+                    "student_display_name": f"{st.surname} {st.name}", "is_class_lesson": True}
+        token = generate_session_token()
+        s = StudentSession(lesson_id=lesson.id, student_id=st.id, account_id=acc.id if acc else st.account_id,
+                           guest_surname=st.surname, guest_name=st.name, session_token=token, current_task_index=0)
+        db.add(s)
+        await db.flush()
+        return {"session_token": token, "lesson_title": lesson.title,
+                "student_display_name": f"{st.surname} {st.name}", "is_class_lesson": True}
     existing = await find_existing_session(db, lesson.id, account_id=acc.id if acc else None, surname=sn, name=nm)
     if existing:
         return {"session_token": existing.session_token, "lesson_title": lesson.title,
@@ -1248,6 +1281,7 @@ async def migrate_and_dedupe():
             "ALTER TABLE student_accounts ADD COLUMN plus_until TIMESTAMP",
             "ALTER TABLE teachers ADD COLUMN login VARCHAR(100)",
             "ALTER TABLE teachers ADD COLUMN is_admin BOOLEAN DEFAULT 0",
+            "ALTER TABLE grades ADD COLUMN ai_grade INTEGER",
         ):
             try:
                 await db.execute(text(stmt))
@@ -1329,6 +1363,9 @@ app.include_router(favorites_router)
 app.include_router(student_auth_router)
 app.include_router(practice)
 app.include_router(subscription)
+app.include_router(auth_router)
+app.include_router(account_router)
+app.include_router(teacher_grades_router)
 
 # ═══════════════════════════ АДМИНКА ═══════════════════════════
 from fastapi.security import HTTPBearer as TeacherBearer

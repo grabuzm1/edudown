@@ -129,5 +129,31 @@ class Grade(Base):
     teacher_override_score = Column(Integer, nullable=True)  # legacy, не используется
     teacher_grade = Column(Integer, nullable=True)           # ручная оценка в журнал 2..5
     teacher_comment = Column(Text, default="")
-    status = Column(String(50), default="pending")
+    status = Column(String(50), default="pending")           # pending → suggested (ИИ) → published (учитель подтвердил)
+    ai_grade = Column(Integer, nullable=True)                 # оценка, предложенная ИИ в конце урока
     updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class LearningEvent(Base):
+    """Память ученика: каждый результат задания (в уроке или в тренировке)."""
+    __tablename__ = "learning_events"
+    id = Column(String(36), primary_key=True, default=new_uuid)
+    account_id = Column(String(36), ForeignKey("student_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
+    topic = Column(String(255), nullable=False)
+    correct = Column(Boolean, nullable=False)
+    source = Column(String(20), default="lesson")            # lesson | training
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class TrainingTask(Base):
+    """Индивидуальная тренировка: задание, сгенерированное под ученика."""
+    __tablename__ = "training_tasks"
+    id = Column(String(36), primary_key=True, default=new_uuid)
+    account_id = Column(String(36), ForeignKey("student_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
+    topic = Column(String(255), nullable=False)
+    title = Column(String(255), nullable=False)
+    description = Column(Text, default="")
+    answer = Column(String(255), nullable=False)
+    solved = Column(Boolean, default=False)
+    correct = Column(Boolean, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, Globe, Info, LayoutDashboard, RefreshCw, Settings, Shield, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Check, Globe, Info, LayoutDashboard, RefreshCw, Shield, Undo2, X } from 'lucide-react'
 import { adminApi, DEFAULT_SETTINGS, DEMO_USERS, errText, isAdmin, type AdminSettings, type AdminUser } from '../adminApi'
 import BannerForm from '../components/admin/BannerForm'
 import UsersTable from '../components/admin/UsersTable'
@@ -19,6 +19,31 @@ const ADMIN_STYLE = `
 .admin-scroll::-webkit-scrollbar-thumb:hover { background: #ff7a00; }
 `
 
+function ToastStack({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: number) => void }) {
+  return (
+    <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2 sm:right-6 sm:bottom-6">
+      {toasts.map(t => (
+        <div key={t.id} className={cx('admin-toast pointer-events-auto flex items-start gap-3 rounded-2xl border bg-white/95 p-4 shadow-[0_18px_45px_-18px_rgba(26,31,46,0.35)] backdrop-blur',
+          t.kind === 'ok' ? 'border-[#bbe7c8]' : t.kind === 'err' ? 'border-[#f6c9c9]' : 'border-[#c9d8f6]')}
+          style={{ borderLeftWidth: 4, borderLeftColor: t.kind === 'ok' ? '#16a34a' : t.kind === 'err' ? '#ef4444' : '#4f7dff' }}>
+          <span className={cx('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-white',
+            t.kind === 'ok' ? 'bg-[#16a34a]' : t.kind === 'err' ? 'bg-[#ef4444]' : 'bg-[#4f7dff]')}>
+            {t.kind === 'ok' ? <Check size={13} /> : t.kind === 'err' ? <X size={13} /> : <Info size={13} />}
+          </span>
+          <p className="min-w-0 flex-1 text-sm font-semibold text-[#1a1f2e]">{t.msg}</p>
+          {t.action && (
+            <button onClick={() => { t.action!.fn(); dismiss(t.id) }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#fff1e4] px-2.5 py-1.5 text-xs font-bold text-[#ff7a00] transition hover:brightness-95">
+              <Undo2 size={12} /> {t.action.label}
+            </button>
+          )}
+          <button onClick={() => dismiss(t.id)} className="shrink-0 text-[#93a9d1] transition hover:text-[#1a1f2e]"><X size={14} /></button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function AdminPanel() {
   const nav = useNavigate()
   const [settings, setSettings] = useState<AdminSettings>(DEFAULT_SETTINGS)
@@ -29,7 +54,6 @@ export default function AdminPanel() {
   const [toasts, setToasts] = useState<Toast[]>([])
   const idRef = useRef(1)
   const pendingDeletes = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
-
   const adminName = localStorage.getItem('teacher_name') || 'Администратор'
 
   useEffect(() => {
@@ -188,26 +212,7 @@ export default function AdminPanel() {
         <footer className="pb-6 text-center text-xs text-[#93a9d1]">EduDown Pro · панель администратора · edu.imdown.pro</footer>
       </main>
 
-      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2 sm:right-6 sm:bottom-6">
-        {toasts.map(t => (
-          <div key={t.id} className={cx('admin-toast pointer-events-auto flex items-start gap-3 rounded-2xl border bg-white/95 p-4 shadow-[0_18px_45px_-18px_rgba(26,31,46,0.35)] backdrop-blur',
-            t.kind === 'ok' ? 'border-[#bbe7c8]' : t.kind === 'err' ? 'border-[#f6c9c9]' : 'border-[#c9d8f6]')}
-            style={{ borderLeftWidth: 4, borderLeftColor: t.kind === 'ok' ? '#16a34a' : t.kind === 'err' ? '#ef4444' : '#4f7dff' }}>
-            <span className={cx('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-white',
-              t.kind === 'ok' ? 'bg-[#16a34a]' : t.kind === 'err' ? 'bg-[#ef4444]' : 'bg-[#4f7dff]')}>
-              {t.kind === 'ok' ? <Check size={13} /> : t.kind === 'err' ? <X size={13} /> : <Info size={13} />}
-            </span>
-            <p className="min-w-0 flex-1 text-sm font-semibold text-[#1a1f2e]">{t.msg}</p>
-            {t.action && (
-              <button onClick={() => { t.action!.fn(); dismiss(t.id) }}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#fff1e4] px-2.5 py-1.5 text-xs font-bold text-[#ff7a00] transition hover:brightness-95">
-                <Undo2 size={12} /> {t.action.label}
-              </button>
-            )}
-            <button onClick={() => dismiss(t.id)} className="shrink-0 text-[#93a9d1] transition hover:text-[#1a1f2e]"><X size={14} /></button>
-          </div>
-        ))}
-      </div>
+      <ToastStack toasts={toasts} dismiss={dismiss} />
     </div>
   )
 }

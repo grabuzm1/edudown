@@ -68,7 +68,7 @@ header.glass { background: rgba(255,255,255,.88); border-color: rgba(31,34,42,.0
 header .max-w-7xl { min-height: 66px; }
 header button { transition: color .18s ease, background .18s ease, transform .18s ease; }
 header button:first-child { letter-spacing: -.045em; }
-header button:first-child svg { color: var(--accent) !important; }
+header .logo-btn svg { color: var(--accent) !important; }
 header button:first-child span.bg-clip-text {
   background-image: linear-gradient(115deg,#20232b,#ff6b4a) !important;
 }

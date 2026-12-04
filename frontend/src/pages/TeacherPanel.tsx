@@ -21,7 +21,7 @@ export default function TeacherPanel() {
   const [sBusy, setSBusy] = useState(false)
 
   useEffect(() => {
-    if (!localStorage.getItem('teacher_token')) { nav('/auth'); return }
+    if (!localStorage.getItem('teacher_token')) { nav('/login'); return }
     teacherApi.me().then(me => {
       setName(me.full_name)
       localStorage.setItem('teacher_name', me.full_name)

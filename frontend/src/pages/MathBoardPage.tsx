@@ -77,6 +77,19 @@ const SHAPE_OPTIONS: { value: BoardShape; label: string }[] = [
 const isGreenBg = (bg: BoardBackground) =>
   bg === 'chalk' || bg === 'chalkGrid' || bg === 'chalkLined'
 
+// Фон запоминаем в браузере этого устройства; по умолчанию — белая клетка
+const BOARD_BG_KEY = 'edudown.boardBackground'
+const DEFAULT_BOARD_BG: BoardBackground = 'grid'
+const loadBoardBg = (): BoardBackground => {
+  try {
+    const saved = localStorage.getItem(BOARD_BG_KEY)
+    if (saved && BG_OPTIONS.some(o => o.value === saved)) return saved as BoardBackground
+  } catch {
+    // localStorage может быть недоступен (например, в приватном режиме)
+  }
+  return DEFAULT_BOARD_BG
+}
+
 const makeId = () => {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -153,6 +166,7 @@ export default function MathBoardPage({
   const drawingRef = useRef(false)
   const shapeStartRef = useRef({ x: 0, y: 0 })
   const shapeSnapshotRef = useRef<ImageData | null>(null)
+  const lastPointRef = useRef({ x: 0, y: 0 })
 
   const pagesRef = useRef<BoardPageData[]>([createEmptyPage()])
   const pageIdxRef = useRef(0)
@@ -173,8 +187,16 @@ export default function MathBoardPage({
   const [lineWidth, setLineWidth] = useState(5)
   const [eraserSize, setEraserSize] = useState(34)
 
-  const [background, setBackground] = useState<BoardBackground>('chalk')
+  const [background, setBackground] = useState<BoardBackground>(loadBoardBg)
   const [gridSpacing, setGridSpacing] = useState(36)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BOARD_BG_KEY, background)
+    } catch {
+      // без localStorage просто не запомним выбор
+    }
+  }, [background])
 
   const [showBgMenu, setShowBgMenu] = useState(false)
   const [showShapeMenu, setShowShapeMenu] = useState(false)
@@ -520,7 +542,7 @@ export default function MathBoardPage({
     setShowBgMenu(false)
 
     const { x, y, cssX, cssY } = getCoords(e)
-    setCursor({ x: cssX, y: cssY })
+    if (tool === 'eraser') setCursor({ x: cssX, y: cssY })
 
     if (tool === 'pointer') return
 
@@ -571,11 +593,12 @@ export default function MathBoardPage({
 
     ctx.beginPath()
     ctx.moveTo(x, y)
+    lastPointRef.current = { x, y }
   }
 
   const draw = (e: DrawEvent) => {
     const { x, y, cssX, cssY } = getCoords(e)
-    setCursor({ x: cssX, y: cssY })
+    if (tool === 'eraser') setCursor({ x: cssX, y: cssY })
     if (!drawingRef.current) return
     e.preventDefault()
 
@@ -623,8 +646,22 @@ export default function MathBoardPage({
       return
     }
 
-    ctx.lineTo(x, y)
-    ctx.stroke()
+    // Берём все промежуточные точки ввода (getCoalescedEvents): линия получается плавной,
+    // даже когда браузер присылает события реже, чем экран/перо. Каждый отрезок — отдельный путь,
+    // поэтому старые штрихи не перерисовываются заново при каждом движении.
+    const rect = canvas.getBoundingClientRect()
+    const native = e.nativeEvent as PointerEvent
+    const coalesced = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : []
+    const samples = coalesced.length ? coalesced : [native]
+    for (const s of samples) {
+      const px = (s.clientX - rect.left) * (canvas.width / rect.width)
+      const py = (s.clientY - rect.top) * (canvas.height / rect.height)
+      ctx.beginPath()
+      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y)
+      ctx.lineTo(px, py)
+      ctx.stroke()
+      lastPointRef.current = { x: px, y: py }
+    }
   }
 
   const stopDrawing = () => {
@@ -808,16 +845,15 @@ export default function MathBoardPage({
           ref={canvasRef}
           width={CANVAS_WIDTH}
           height={CANVAS_HEIGHT}
-          onMouseDown={startDrawing}
-          onMouseMove={draw}
-          onMouseUp={stopDrawing}
-          onMouseLeave={() => {
-            stopDrawing()
-            setCursor(null)
+          onPointerDown={e => {
+            // захватываем указатель: мазок не обрывается, если рука/перо уехали за край канваса
+            e.currentTarget.setPointerCapture(e.pointerId)
+            startDrawing(e)
           }}
-          onTouchStart={startDrawing}
-          onTouchMove={draw}
-          onTouchEnd={stopDrawing}
+          onPointerMove={draw}
+          onPointerUp={stopDrawing}
+          onPointerCancel={stopDrawing}
+          onPointerLeave={() => setCursor(null)}
           className={`absolute inset-0 w-full h-full touch-none ${
             tool === 'pointer' ? 'cursor-default' : tool === 'text' ? 'cursor-text' : 'cursor-crosshair'
           }`}

@@ -18,6 +18,7 @@ export interface StudentRow {
   is_completed: boolean; plus: number; minus: number; total_tasks: number;
   journal_grade: number | null; teacher_grade: number | null; final_grade: number | null;
   teacher_comment: string;
+  ai_grade?: number | null; grade_status?: string;
 }
 export interface AIReview { is_correct: boolean; score: number; feedback: string; reasoning: string }
 export interface SubmissionStatus {
@@ -98,6 +99,9 @@ export const teacherApi = {
   archivedLessons: () => request<Lesson[]>('/api/teacher/lessons/archived'),
   createLesson: (d: { title: string; description?: string; class_id?: string | null; level?: string; favorite_id?: string | null }) => request<Lesson>('/api/teacher/lessons', { method: 'POST', body: d }),
   lesson: (id: string) => request<Lesson>(`/api/teacher/lessons/${id}`),
+  finishLesson: (id: string) => request<{ ok: boolean; suggested: number }>(`/api/teacher/lessons/${id}/finish`, { method: 'POST', body: {} }),
+  publishGrades: (id: string, overrides: Record<string, number> = {}) =>
+    request<{ ok: boolean; published: number }>(`/api/teacher/lessons/${id}/publish-grades`, { method: 'POST', body: { overrides } }),
   patchLesson: (id: string, d: any) => request<Lesson>(`/api/teacher/lessons/${id}`, { method: 'PATCH', body: d }),
   publish: (id: string, on: boolean) => request<Lesson>(`/api/teacher/lessons/${id}/publish`, { method: 'PATCH', body: { is_published: on } }),
   archiveLesson: (id: string) => request(`/api/teacher/lessons/${id}/archive`, { method: 'POST', body: {} }),
