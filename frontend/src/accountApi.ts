@@ -127,3 +127,4 @@ export function cabinetPath(): string | null {
   if (localStorage.getItem('account_token')) return '/student'
   return null
 }
+

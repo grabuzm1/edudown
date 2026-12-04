@@ -72,3 +72,4 @@ export default function Register({ lockedRole }: { lockedRole?: Role }) {
     </div>
   )
 }
+

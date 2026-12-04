@@ -4,3 +4,4 @@ import Register from './Register'
 export default function TeacherAuth() {
   return <Register lockedRole="teacher" />
 }
+
